@@ -620,10 +620,10 @@ static void Command_SpawnProp(size_t argc, char** argv) {
 
 	Entity* playerEnt = Player_GetEntity();
 
-	size_t entityIdx = PropEntity_New(
-		playerEnt->sector, playerEnt->pos, (Direction) {
-			playerEnt->dir.pitch, playerEnt->dir.yaw, 0.0f
-		}, modelRes, false
+	size_t entityIdx = Entities_New();
+	PropEntity_New(
+		entityIdx, playerEnt->sector, playerEnt->pos,
+		(Direction) {playerEnt->dir.pitch, playerEnt->dir.yaw, 0.0f}, modelRes, false
 	);
 
 	Entity* entity = Entities_Get(entityIdx);

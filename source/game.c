@@ -97,7 +97,7 @@ void GameBase_Update(Scene* scene, bool top) {
 	}
 
 	if (map.active && !gameBase.mapLoaded) {
-		Player_Init();
+		// Player_Init();
 		gameBase.mapLoaded = true;
 	}
 
@@ -292,7 +292,16 @@ void GameBase_HandleEvent(Scene* scene, Event* e) {
 }
 
 void GameBase_Render(Scene* scene) {
-	if (!map.active) return;
+	if (!map.active || !player.ready) {
+		const char* text = "Loading...";
+
+		int w = strlen(text) * engine.font.charWidth;
+		Text_Render(
+			&engine.font, text, (video.windows[0].width / 2) - (w / 2),
+			(video.windows[0].height / 2) - (engine.font.charHeight / 2)
+		);
+		return;
+	}
 
 	Player_FPCamera();
 	Backend_RenderScene();

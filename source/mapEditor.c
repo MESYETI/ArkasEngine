@@ -410,7 +410,7 @@ static bool HandleEvent(Scene* scene, Event* e, bool top) {
 							};
 
 							if (DistanceI(FixMousePos(), onScreen) < 15.0) {
-								point->pos          = CursorOnMap();
+								point->pos = CursorOnMap();
 
 								MProjPoint* oldSelect = mapEditor.thisPoint;
 								mapEditor.thisPoint = point;

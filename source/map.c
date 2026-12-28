@@ -37,8 +37,6 @@ void Map_Init(void) {
 	map.sectorsLen  = 0;
 	map.fogColour   = (Colour) {0x66, 0x66, 0xFF, 0xFF};
 	map.fogDistance = 100.0f;
-
-	Entities_InitPool();
 }
 
 void Map_Free(void) {
@@ -84,7 +82,6 @@ void Map_Free(void) {
 	if (!engine.server) {
 		Backend_OnMapFree();
 	}
-	Entities_FreePool();
 }
 
 void Map_LoadTest(void) {
@@ -175,8 +172,11 @@ void Map_LoadTest(void) {
 
 	Entity* playerEnt = Player_GetEntity();
 
-	camera.sector     = &map.sectors[0];
-	playerEnt->sector = &map.sectors[0];
+	camera.sector = &map.sectors[0];
+
+	if (playerEnt) {
+		playerEnt->sector = &map.sectors[0];
+	}
 
 	Skybox_Load("base:skyboxes/04");
 	Backend_OnMapLoad();
@@ -213,7 +213,10 @@ void Map_LoadTest2(void) {
 	Entity* playerEnt = Player_GetEntity();
 
 	camera.sector     = &map.sectors[0];
-	playerEnt->sector = &map.sectors[0];
+
+	if (playerEnt) {
+		playerEnt->sector = &map.sectors[0];
+	}
 
 	Skybox_Load("base:skyboxes/14");
 	Backend_OnMapLoad();
@@ -353,9 +356,12 @@ bool Map_LoadFile(Stream* file, const char* path, bool loadResources) {
 
 	Entity* playerEnt = Player_GetEntity();
 
-	camera.sector     = &map.sectors[0];
-	playerEnt->sector = &map.sectors[0];
-	map.active        = true;
+	camera.sector = &map.sectors[0];
+	map.active    = true;
+
+	if (playerEnt) {
+		playerEnt->sector = &map.sectors[0];
+	}
 
 	FreeStrArray(stringTable);
 	return true;

@@ -326,6 +326,23 @@ size_t Socket_Send(Socket* sock, void* buf, size_t size) {
 	assert(0);
 }
 
+size_t Socket_SendUDP(Socket* sock, void* buf, size_t size, NetSocketAddr* addr) {
+	if (sock->value.type != SOCKET_TYPE_NET) {
+		Error("Called SendUDP on non-network socket");
+	}
+
+	if (sock->value.net.protocol != SOCKET_PROTOCOL_UDP) {
+		Error("Called SendUDP on non-UDP socket");
+	}
+
+	#ifdef AE_NET_SOCKET
+		return NetSocket_SendUDP(&sock->value.net, buf, size, addr);
+	#else
+		Error("Network sockets not available");
+		return (size_t) -1;
+	#endif
+}
+
 void Socket_Flush(Socket* sock) {
 	if (sock->value.type         != SOCKET_TYPE_NET)     return;
 	if (sock->value.net.protocol != SOCKET_PROTOCOL_UDP) return;

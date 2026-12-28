@@ -9,6 +9,7 @@
 #include "entity.h"
 #include "server.h"
 #include "player.h"
+#include "protocol.h"
 #include "ramDrive.h"
 #include "platform.h"
 
@@ -36,11 +37,17 @@ void Client_Init(void) {
 	char digits[5];
 	digits[4] = 0;
 
-	for (int i = 0; i < sizeof(digits) - 1; ++ i) {
+	for (size_t i = 0; i < sizeof(digits) - 1; ++ i) {
 		digits[i] = (rand() % 10) + '0';
 	}
 
 	strcat(client.name, digits);
+
+	client.entTable = SafeMalloc(64 * sizeof(uint32_t));
+
+	for (size_t i = 0; i < 64; ++ i) {
+		client.entTable[i] = -1;
+	}
 }
 
 static void StartClient(void) {
@@ -54,6 +61,10 @@ static void StartClient(void) {
 
 	client.sessionID = 0;
 	client.reportPos = false;
+
+	if (!server.running) {
+		Entities_InitPool();
+	}
 }
 
 bool Client_StartLocal(void) {
@@ -135,6 +146,10 @@ void Client_Stop(void) {
 		client.udpSock = NULL;
 	}
 
+	if (!server.running) {
+		Entities_FreePool();
+	}
+
 	client.running = false;
 
 	Log("Client stopped");
@@ -153,6 +168,16 @@ static void KickClient(const char* reason) {
 	Event_Add(&e);
 
 	client.state = C_STOP;
+}
+
+static uint32_t TranslateEntityID(uint32_t localID) {
+	return (localID == ((uint32_t) -1))? player.entityIdx : (uint32_t) client.entTable[localID];
+}
+
+static bool EntityIDValid(uint32_t localID) {
+	return (localID == ((uint32_t) -1)) || (
+		(localID < client.entTableLen) && (client.entTable[localID] >= 0)
+	);
 }
 
 void Client_Update(void) {
@@ -279,15 +304,27 @@ void Client_Update(void) {
 					uint32_t entityID = Socket_Receive32(client.relSock);
 					uint16_t dataSize = Socket_Receive16(client.relSock);
 
-					if (entityID >= entities.size) {
+					if (entityID >= client.entTableLen) {
 						if (entityID >= AE_MAX_ENTITIES) {
 							KickClient("Server used entity ID above limit");
 							break;
 						}
 
-						entities.pool = SafeRealloc(
-							entities.pool, (entityID + 1) * sizeof(Entity)
+						// entities.pool = SafeRealloc(
+						// 	entities.pool, (entityID + 1) * sizeof(Entity)
+						// );
+
+						uint32_t newHigh = RoundUpBit(entityID);
+
+						client.entTable = SafeRealloc(
+							client.entTable, newHigh * sizeof(int32_t)
 						);
+
+						for (uint32_t i = client.entTableLen; i < newHigh; ++ i) {
+							client.entTable[i] = -1;
+						}
+
+						client.entTableLen = newHigh;
 					}
 
 					if (dataSize > AE_MAX_ENTITY_SIZE) {
@@ -295,9 +332,13 @@ void Client_Update(void) {
 						break;
 					}
 
-					entities.pool[entityID].state |= AE_ENT_USED;
+					uint32_t localID = Entities_New();
 
-					client.entityID = entityID;
+					client.entTable[entityID] = (int32_t) localID;
+
+					entities.pool[localID].state |= AE_ENT_USED;
+
+					client.entityID = localID;
 					client.dataSize = dataSize;
 					client.dataRead = 0;
 					client.data     = SafeMalloc(dataSize);
@@ -310,8 +351,8 @@ void Client_Update(void) {
 					uint32_t entityID = Socket_Receive32(client.relSock);
 					uint32_t compID   = Socket_Receive32(client.relSock);
 					uint16_t dataSize = Socket_Receive16(client.relSock);
-
-					if (entityID >= entities.size) {
+					
+					if (!EntityIDValid(entityID)) {
 						KickClient("Server sent invalid entity ID");
 						break;
 					}
@@ -325,7 +366,7 @@ void Client_Update(void) {
 					}
 
 					client.state    = C_UPDATE_COMP;
-					client.entityID = entityID;
+					client.entityID = TranslateEntityID(entityID);
 					client.dataSize = dataSize;
 					client.dataRead = 0;
 					client.data     = SafeMalloc(dataSize);
@@ -343,34 +384,25 @@ void Client_Update(void) {
 					float    pitch     = Socket_ReceiveFloat(client.relSock);
 					uint32_t sectorIdx = Socket_Receive32(client.relSock);
 
-					enum {
-						FLAG_X      = 1,
-						FLAG_Y      = 2,
-						FLAG_Z      = 4,
-						FLAG_YAW    = 8,
-						FLAG_PITCH  = 16,
-						FLAG_SECTOR = 32
-					};
-
-					if (entityID >= entities.size) {
+					if (!EntityIDValid(entityID)) {
 						KickClient("Server sent invalid entity ID");
 						break;
 					}
-					if ((flags & FLAG_SECTOR) && (map.active || (sectorIdx >= map.sectorsLen))) {
+					if ((flags & ENT_FLAG_SECTOR) && (!map.active || (sectorIdx >= map.sectorsLen))) {
 						KickClient("Server sent invalid sector ID");
 						break;
 					}
 
-					Entity* ent = &entities.pool[entityID];
+					Entity* ent = &entities.pool[client.entTable[entityID]];
 
-					if (flags & FLAG_X) ent->pos.x = x;
-					if (flags & FLAG_Y) ent->pos.y = y;
-					if (flags & FLAG_Z) ent->pos.z = z;
+					if (flags & ENT_FLAG_X) ent->pos.x = x;
+					if (flags & ENT_FLAG_Y) ent->pos.y = y;
+					if (flags & ENT_FLAG_Z) ent->pos.z = z;
 
-					if (flags & FLAG_YAW)   ent->dir.yaw   = yaw;
-					if (flags & FLAG_PITCH) ent->dir.pitch = pitch;
+					if (flags & ENT_FLAG_YAW)   ent->dir.yaw   = yaw;
+					if (flags & ENT_FLAG_PITCH) ent->dir.pitch = pitch;
 
-					if (flags & FLAG_SECTOR) {
+					if (flags & ENT_FLAG_SECTOR) {
 						Map_DetachEntity(entityID);
 						ent->sector = &map.sectors[sectorIdx];
 						Map_AddEntity(entityID);
@@ -425,6 +457,10 @@ void Client_Update(void) {
 						Event e;
 						e.type = AE_EVENT_CLIENT_MAP_LOADED;
 						Event_Add(&e);
+
+						// player can now be initialised
+						Player_Init();
+						player.ready = true;
 					}
 
 					client.state = C_WAITING;

@@ -24,6 +24,7 @@ bool     NetSocket_IsDataAvailable(NetSocket* sock);
 size_t   NetSocket_Receive(NetSocket* sock, void* buf, size_t size);
 size_t   NetSocket_ReceiveUDP(NetSocket* sock, void* buf, size_t size, NetSocketAddr* addr);
 size_t   NetSocket_Send(NetSocket* sock, void* buf, size_t size);
+size_t   NetSocket_SendUDP(NetSocket* sock, void* buf, size_t size, NetSocketAddr* addr);
 void     NetSocket_Flush(NetSocket* sock);
 void     NetSocket_Close(NetSocket* sock);
 void     NetSocket_StringAddr(NetSocket* sock, char* dest, size_t size);

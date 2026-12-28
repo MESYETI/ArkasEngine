@@ -86,6 +86,8 @@ This packet contains no extra data.
 | 2    | Size of component data                         |
 | ?    | Entity component                               |
 
+If the entity ID is -1, then that means it refers to the client's player identity
+
 #### 0x07 - Update entity position
 | Size | Description                                   |
 | ---- | --------------------------------------------- |
@@ -107,6 +109,8 @@ This packet contains no extra data.
 | 4   | Pitch direction   |
 | 5   | Sector index      |
 
+If the entity ID is -1, then that means it refers to the client's player identity
+
 #### 0x08 - Update entity velocity
 | Size | Description                                   |
 | ---- | --------------------------------------------- |
@@ -114,6 +118,8 @@ This packet contains no extra data.
 | 4    | X velocity                                    |
 | 4    | Y velocity                                    |
 | 4    | Z velocity                                    |
+
+If the entity ID is -1, then that means it refers to the client's player identity
 
 #### 0xFF - Game packet - currently unsupported
 | Size | Description                                   |
@@ -140,6 +146,20 @@ Header:
 
 ### Client to server
 #### 0xFF00 - My current position
+| Size | Description                                   |
+| ---- | --------------------------------------------- |
+| 4    | Number of position packets sent so far        |
+| 4    | Integer - sector index                        |
+| 4    | Float - X position                            |
+| 4    | Float - Y position                            |
+| 4    | Float - Z position                            |
+| 4    | Float - Yaw direction                         |
+| 4    | Float - Pitch direction                       |
+
+Total size: 28 (excluding packet ID)
+
+### Server to client
+#### 0xFF00 - Update entity position
 | Size | Description                                   |
 | ---- | --------------------------------------------- |
 | 4    | Number of position packets sent so far        |

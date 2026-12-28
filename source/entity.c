@@ -210,11 +210,12 @@ size_t Entities_New(void) {
 			entities.pool[i].id       = i;
 			entities.pool[i].nextSect = SECTOR_NO_ENTITIES;
 			entities.pool[i].prevSect = SECTOR_NO_ENTITIES;
+			entities.pool[i].state    = AE_ENT_USED;
 			return i;
 		}
 	}
 
-	size_t ret       = entities.size;
+	size_t ret     = entities.size;
 	entities.size *= 2;
 	entities.pool  = SafeRealloc(entities.pool, entities.size * sizeof(Entity));
 
@@ -260,7 +261,9 @@ void Entities_FreeEntity(size_t idx) {
 		comp->free(entity);
 	}
 
-	free(entity->data);
+	if (entity->data) {
+		free(entity->data);
+	}
 }
 
 EntityComponent* Entities_GetComponent(int comp) {
@@ -471,9 +474,10 @@ void Entity_Render(Entity* ent, FVec2 portalOff) {
 }
 
 #ifndef AE_NO_BASIC_PROP_ENT
-	size_t PropEntity_New(Sector* sect, FVec3 pos, Direction dir, Resource* model, bool movable) {
-		size_t  ret = Entities_New();
-		Entity* ent = Entities_Get(ret);
+	void PropEntity_New(
+		size_t id, Sector* sect, FVec3 pos, Direction dir, Resource* model, bool movable
+	) {
+		Entity* ent = Entities_Get(id);
 
 		PropEntity* data = NEW(PropEntity);
 
@@ -493,15 +497,14 @@ void Entity_Render(Entity* ent, FVec2 portalOff) {
 		data->model.model        = model;
 		data->model.modelScale   = 1.0f;
 		data->model.modelVisible = true;
-
-		return ret;
 	}
 #endif
 
 #ifndef AE_NO_BASIC_PLAYER_ENT
-	size_t PlayerEntity_New(Sector* sect, FVec3 pos, Direction dir, Resource* model, const char* name) {
-		size_t  ret = Entities_New();
-		Entity* ent = Entities_Get(ret);
+	void PlayerEntity_New(
+		size_t id, Sector* sect, FVec3 pos, Direction dir, Resource* model, const char* name
+	) {
+		Entity* ent = Entities_Get(id);
 		
 		PlayerEntity* data = NEW(PlayerEntity);
 
@@ -521,7 +524,5 @@ void Entity_Render(Entity* ent, FVec2 portalOff) {
 		data->model.model        = model;
 		data->model.modelScale   = 1.0f;
 		data->model.modelVisible = true;
-
-		return ret;
 	}
 #endif

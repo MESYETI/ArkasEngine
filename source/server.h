@@ -9,11 +9,13 @@ typedef struct ServerClient ServerClient;
 
 struct ServerClient {
 	// network
-	int      relState;
-	Socket*  relSock;
-	uint64_t lastPing;
-	uint16_t udpPort; // set to 0 if not used
-	uint32_t sessionID;
+	int           relState;
+	Socket*       relSock;
+	uint64_t      lastPing;
+	uint16_t      udpPort; // set to 0 if not used or available
+	NetSocketAddr udpAddr;
+	uint32_t      sessionID;
+	size_t        entityID;
 
 	// position
 	FVec3  pos;

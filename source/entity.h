@@ -121,11 +121,15 @@ void Entity_Render(Entity* ent, FVec2 portalOff);
 
 // built in entities
 #ifndef AE_NO_BASIC_PROP_ENT
-	size_t PropEntity_New(Sector* sect, FVec3 pos, Direction dir, Resource* model, bool movable);
+	void PropEntity_New(
+		size_t id, Sector* sect, FVec3 pos, Direction dir, Resource* model, bool movable
+	);
 #endif
 
 #ifndef AE_NO_BASIC_PLAYER_ENT
-	size_t PlayerEntity_New(Sector* sect, FVec3 pos, Direction dir, Resource* model, const char* name);
+	void PlayerEntity_New(
+		size_t id, Sector* sect, FVec3 pos, Direction dir, Resource* model, const char* name
+	);
 #endif
 
 #endif

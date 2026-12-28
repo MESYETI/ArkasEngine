@@ -59,6 +59,7 @@ bool     Socket_IsDataAvailable(Socket* sock);
 size_t   Socket_Receive(Socket* sock, void* buf, size_t size);
 size_t   Socket_ReceiveUDP(Socket* sock, void* buf, size_t size, NetSocketAddr* addr);
 size_t   Socket_Send(Socket* sock, void* buf, size_t size);
+size_t   Socket_SendUDP(Socket* sock, void* buf, size_t size, NetSocketAddr* addr);
 void     Socket_Flush(Socket* sock);
 void     Socket_Close(Socket* sock);
 void     Socket_StringAddr(Socket* sock, char* dest, size_t size);

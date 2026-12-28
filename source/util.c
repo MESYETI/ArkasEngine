@@ -219,6 +219,18 @@ bool StringIsNumeric(const char* str) {
 	return true;
 }
 
+uint32_t RoundUpBit(uint32_t value) {
+	-- value;
+	value |= value >> 1;
+	value |= value >> 2;
+	value |= value >> 4;
+	value |= value >> 8;
+	value |= value >> 16;
+	++ value;
+
+	return value;
+}
+
 const char* BaseName(const char* path) {
 	char* ret = strrchr(path, '/');
 

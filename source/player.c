@@ -4,19 +4,24 @@
 #include "camera.h"
 
 Player player = {
+	.ready              = false,
 	.createPlayerEntity = NULL
 };
 
 void Player_Init(void) {
+	player.entityIdx = Entities_New();
+	printf("%d\n", (int) player.entityIdx);
+
 	if (player.createPlayerEntity) {
-		player.entityIdx = player.createPlayerEntity(
-			(FVec3) {0.0f, -0.5f, 0.0f}, (Direction) {0.0f, 0.0f, 0.0f}, "Player"
+		player.createPlayerEntity(
+			player.entityIdx, (FVec3) {0.0f, -0.5f, 0.0f}, (Direction) {0.0f, 0.0f, 0.0f}, "Player"
 		);
 	}
 	else {
-		player.entityIdx = PlayerEntity_New(
-			&map.sectors[0], (FVec3) {0.0f, -0.5f, 0.0f}, (Direction) {0.0f, 0.0f, 0.0f},
-			NULL, "Player"
+		PlayerEntity_New(
+			player.entityIdx, &map.sectors[0], (FVec3) {0.0f, -0.5f, 0.0f},
+			(Direction) {0.0f, 0.0f, 0.0f},
+			Resources_GetRes("base:models/pq/generic_person.zkm", 0), "Player"
 		);
 	}
 

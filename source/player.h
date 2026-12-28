@@ -7,6 +7,7 @@
 
 typedef struct {
 	// config, might be moved into components at some point
+	bool  ready;
 	float maxSpeed;
 	float gravity;
 	float groundFriction;
@@ -21,7 +22,7 @@ typedef struct {
 	size_t entityIdx;
 
 	// callbacks
-	size_t (*createPlayerEntity)(FVec3 pos, Direction dir, const char* name);
+	void (*createPlayerEntity)(size_t id, FVec3 pos, Direction dir, const char* name);
 } Player;
 
 // player is 0.6 units tall

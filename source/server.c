@@ -4,8 +4,11 @@
 #include "vfs.h"
 #include "data.h"
 #include "util.h"
+#include "client.h"
+#include "entity.h"
 #include "random.h"
 #include "server.h"
+#include "protocol.h"
 #include "ramDrive.h"
 #include "platform.h"
 
@@ -110,6 +113,11 @@ bool Server_Start(void) {
 		}
 	}
 
+	Entities_InitPool();
+
+	// set up player if running in local mode, or a block entity
+	Entity* ent = &entities.pool[0];
+
 	Log("Server running");
 	return true;
 }
@@ -188,6 +196,38 @@ static void KickClient(ServerClient* this, const char* message) {
 	Socket_Send(this->relSock, packet, sizeof(packet));
 }
 
+static void BroadcastClientPosition(ServerClient* this) {
+	ServerClient* client = server.clients;
+
+	uint8_t packet[2 + 4 + 1 + (4 * 6)];
+
+	packet[0] = 0x07;
+	packet[1] = 0x00;
+
+	uint8_t* data = &packet[2];
+
+	Data_Write32(&data[0], this->entityID);
+
+	Data_WriteFloat(&data[2],  this->pos.x);
+	Data_WriteFloat(&data[6],  this->pos.y);
+	Data_WriteFloat(&data[10], this->pos.z);
+	Data_WriteFloat(&data[14], this->yaw);
+	Data_WriteFloat(&data[18], this->pitch);
+
+	Data_Write32(&data[22], (uint32_t) this->sector);
+
+	while (client) {
+		if ((client == this) || (client->udpPort == 0)) {
+			goto next;
+		}
+
+		Socket_SendUDP(server.udpSock, packet, sizeof(packet), &client->udpAddr);
+
+		next:
+		client = client->next;
+	}
+}
+
 static bool HandleSharedPacket(ServerClient* this, uint8_t* packet, size_t sz) {
 	if (sz < 2) return true;
 
@@ -229,6 +269,7 @@ static bool HandleSharedPacket(ServerClient* this, uint8_t* packet, size_t sz) {
 			this->sector = sector;
 
 			// Log("server: %s is at %g,%g,%g", this->username, x, y, z);
+			BroadcastClientPosition(this);
 			return true;
 		}
 		default: {
@@ -305,6 +346,8 @@ static bool ClientWorker(ServerClient* this) {
 						}
 					}
 
+					// allocate entity for client
+					this->entityID = Entities_New();
 					break;
 				}
 				case 0x02: { // chat
@@ -364,6 +407,9 @@ static bool ClientWorker(ServerClient* this) {
 				Log("server: Finished sending map");
 				Stream_Close(&this->mapStream);
 				this->relState = SC_WAITING;
+
+				// now finish creating player entity
+				
 			}
 			break;
 		}
@@ -445,6 +491,7 @@ void Server_Update(void) {
 				) {
 					if (client->udpPort == 0) {
 						client->udpPort = NetSocketAddr_Port(&addr);
+						client->udpAddr = addr;
 						Log("Client '%s' using source port %d on UDP", client->username, client->udpPort);
 					}
 

@@ -11,6 +11,9 @@ typedef struct {
 	char     name[32];
 	uint32_t sessionID;
 
+	int32_t* entTable;
+	size_t   entTableLen;
+
 	// state stuff
 	uint16_t packetID;
 	uint32_t dataSize;

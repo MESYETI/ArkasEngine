@@ -263,6 +263,13 @@ size_t NetSocket_Send(NetSocket* sock, void* buf, size_t size) {
 	return (size_t) ret;
 }
 
+size_t NetSocket_SendUDP(NetSocket* sock, void* buf, size_t size, NetSocketAddr* addr) {
+	ssize_t ret = sendto(sock->fd, buf, size, 0, (struct sockaddr*) &addr->addr, addr->addrLen);
+
+	if (ret <= 0) return 0;
+	return (size_t) ret;
+}
+
 void NetSocket_Flush(NetSocket* sock) {
 	SendUDP(sock);
 }
