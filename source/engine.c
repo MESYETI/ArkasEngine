@@ -30,6 +30,8 @@
 Engine engine;
 
 void Engine_Init(const char* gameName, int argc, const char** argv) {
+	srand(Platform_GetTime());
+
 	engine.profilerBind = INPUT_BIND_NONE;
 
 	Platform_Init();

@@ -197,24 +197,26 @@ static void KickClient(ServerClient* this, const char* message) {
 }
 
 static void BroadcastClientPosition(ServerClient* this) {
+	static uint32_t counter = 0;
+
 	ServerClient* client = server.clients;
 
-	uint8_t packet[2 + 4 + 1 + (4 * 6)];
+	uint8_t packet[2 + 32];
 
 	packet[0] = 0x07;
 	packet[1] = 0x00;
 
 	uint8_t* data = &packet[2];
 
-	Data_Write32(&data[0], this->entityID);
+	Data_Write32(&data[0], counter);
+	Data_Write32(&data[4], this->entityID);
+	Data_Write32(&data[8], (uint32_t) this->sector);
 
-	Data_WriteFloat(&data[2],  this->pos.x);
-	Data_WriteFloat(&data[6],  this->pos.y);
-	Data_WriteFloat(&data[10], this->pos.z);
-	Data_WriteFloat(&data[14], this->yaw);
-	Data_WriteFloat(&data[18], this->pitch);
-
-	Data_Write32(&data[22], (uint32_t) this->sector);
+	Data_WriteFloat(&data[12], this->pos.x);
+	Data_WriteFloat(&data[16], this->pos.y);
+	Data_WriteFloat(&data[20], this->pos.z);
+	Data_WriteFloat(&data[24], this->yaw);
+	Data_WriteFloat(&data[28], this->pitch);
 
 	while (client) {
 		if ((client == this) || (client->udpPort == 0)) {
@@ -226,6 +228,8 @@ static void BroadcastClientPosition(ServerClient* this) {
 		next:
 		client = client->next;
 	}
+
+	++ counter;
 }
 
 static bool HandleSharedPacket(ServerClient* this, uint8_t* packet, size_t sz) {
@@ -471,6 +475,7 @@ void Server_Update(void) {
 			ServerClient* client = server.clients;
 
 			bool found = false;
+			// printf("PACKET from port %d\n", (int) NetSocketAddr_Port(&addr));
 			while (client) {
 				if (client->relSock->value.type != SOCKET_TYPE_NET) {
 					client = client->next;
@@ -485,6 +490,7 @@ void Server_Update(void) {
 
 				ServerClient* next = client->next;
 
+				// printf("comparing with %d\n", (int) client->udpPort);
 				if (
 					NetSocketAddr_CompareAPort(&addr, &addr2, client->udpPort) ||
 					((client->udpPort == 0) && (client->sessionID == sessionID))
