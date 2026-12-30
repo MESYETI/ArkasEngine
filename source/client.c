@@ -170,14 +170,59 @@ static void KickClient(const char* reason) {
 	client.state = C_STOP;
 }
 
-static uint32_t TranslateEntityID(uint32_t localID) {
-	return (localID == ((uint32_t) -1))? player.entityIdx : (uint32_t) client.entTable[localID];
+static uint32_t TranslateEntityID(uint32_t netID) {
+	return (netID == ((uint32_t) -1))? player.entityIdx : (uint32_t) client.entTable[netID];
 }
 
-static bool EntityIDValid(uint32_t localID) {
-	return (localID == ((uint32_t) -1)) || (
-		(localID < client.entTableLen) && (client.entTable[localID] >= 0)
+static bool EntityIDValid(uint32_t netID) {
+	return (netID == ((uint32_t) -1)) || (
+		(netID < client.entTableLen) && (client.entTable[netID] >= 0)
 	);
+}
+
+static void HandleUDPPacket(size_t size, uint8_t packet[size]) {
+	if (size < 2) return;
+
+	uint16_t packetID = Data_Read16(packet);
+
+	switch (packetID) {
+		case 0xFF00: { // broadcast entity position
+			if ((size < 36) || !map.active) break;
+
+			uint8_t* data = &packet[2];
+
+			uint32_t entityID = Data_Read32(&data[4]);
+			uint32_t sector   = Data_Read32(&data[8]);
+			float    x        = Data_ReadFloat(&data[12]);
+			float    y        = Data_ReadFloat(&data[16]);
+			float    z        = Data_ReadFloat(&data[20]);
+			float    yaw      = Data_ReadFloat(&data[24]);
+			float    pitch    = Data_ReadFloat(&data[28]);
+
+			printf("Received %g, %g, %g\n", x, y, z);
+
+			if (!EntityIDValid(entityID) || (sector >= map.sectorsLen)) break;
+
+			uint32_t localID = TranslateEntityID(entityID);
+
+			Entity* entity = Entities_Get(localID);
+
+			if (!entity) break;
+
+			entity->pos.x     = x;
+			entity->pos.y     = y;
+			entity->pos.z     = z;
+			entity->dir.yaw   = yaw;
+			entity->dir.pitch = pitch;
+
+			if ((entity->sector - map.sectors) != sector) {
+				Map_DetachEntity(localID);
+				entity->sector = &map.sectors[sector];
+				Map_AddEntity(localID);
+			}
+			break;
+		}
+	}
 }
 
 void Client_Update(void) {
@@ -196,6 +241,14 @@ void Client_Update(void) {
 		Socket_Send(client.relSock, &id, sizeof(id));
 
 		client.lastPing = Platform_GetTime();
+	}
+
+	if (client.udpSock) {
+		uint8_t packet[SOCKET_UDP_DATA_SIZE];
+
+		size_t size = Socket_Receive(client.udpSock, packet, sizeof(packet));
+
+		HandleUDPPacket(size, packet);
 	}
 
 	switch (client.state) {

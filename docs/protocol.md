@@ -128,9 +128,8 @@ If the entity ID is -1, then that means it refers to the client's player identit
 | ?    | Packet data                                   |
 
 ## Unreliable connection (UDP, or over reliable connection)
-All UDP packets contain a 2 byte header documented below, and they may
-contain one or more Arkas Engine packets. If the Arkas Engine packets are sent
-over a reliable connection, this is not the case.
+All UDP packets sent to the server contain a 2 byte header documented below. If the Arkas Engine
+packets are sent over a reliable connection, this is not the case.
 
 Because there is only one packet that uses UDP, Arkas Engine does not send multiple packets
 in one datagram, and it does not expect to receive more than one packet in one datagram.

@@ -203,8 +203,8 @@ static void BroadcastClientPosition(ServerClient* this) {
 
 	uint8_t packet[2 + 32];
 
-	packet[0] = 0x07;
-	packet[1] = 0x00;
+	packet[0] = 0x00;
+	packet[1] = 0xFF;
 
 	uint8_t* data = &packet[2];
 

@@ -202,10 +202,6 @@ bool NetSocket_IsDataAvailable(NetSocket* sock) {
 }
 
 size_t NetSocket_Receive(NetSocket* sock, void* buf, size_t size) {
-	if (sock->protocol == SOCKET_PROTOCOL_UDP) {
-		Error("Called receive on UDP socket");
-	}
-
 	ssize_t ret = recv(sock->fd, buf, size, 0);
 	if (ret <= 0) return 0;
 	return (size_t) ret;
