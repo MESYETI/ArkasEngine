@@ -460,9 +460,9 @@ void Server_Update(void) {
 			uint8_t       packet[SOCKET_UDP_DATA_SIZE];
 			NetSocketAddr addr;
 
-			uint32_t sessionID = AE_SWAP_32(*((uint32_t*) packet));
-
 			size_t sz = Socket_ReceiveUDP(server.udpSock, packet, sizeof(packet), &addr);
+
+			uint32_t sessionID = AE_SWAP_32(*((uint32_t*) packet));
 
 			if (sz == 0) {
 				Log("server: Failed to read from UDP socket");
