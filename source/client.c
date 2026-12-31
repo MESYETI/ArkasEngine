@@ -187,7 +187,8 @@ static void HandleUDPPacket(size_t size, uint8_t packet[size]) {
 
 	switch (packetID) {
 		case 0xFF00: { // broadcast entity position
-			if ((size < 36) || !map.active) break;
+			printf("Received position packet with size %u\n", (uint32_t) size);
+			if ((size < 34) || !map.active) break;
 
 			uint8_t* data = &packet[2];
 
@@ -199,7 +200,7 @@ static void HandleUDPPacket(size_t size, uint8_t packet[size]) {
 			float    yaw      = Data_ReadFloat(&data[24]);
 			float    pitch    = Data_ReadFloat(&data[28]);
 
-			printf("Received %g, %g, %g\n", x, y, z);
+			printf("Received entity %u at %g, %g, %g\n", entityID, x, y, z);
 
 			if (!EntityIDValid(entityID) || (sector >= map.sectorsLen)) break;
 
