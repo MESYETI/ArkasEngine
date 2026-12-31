@@ -115,9 +115,6 @@ bool Server_Start(void) {
 
 	Entities_InitPool();
 
-	// set up player if running in local mode, or a block entity
-	Entity* ent = &entities.pool[0];
-
 	Log("Server running");
 	return true;
 }
@@ -165,8 +162,7 @@ enum {
 };
 
 static bool ClientSendMap(ServerClient* this) {
-	uint16_t id = 0x01;
-	Socket_Send(this->relSock, &id, sizeof(id));
+	Socket_Send16(this->relSock, PROTO_S2C_SEND_FILE);
 
 	char mapName[64] = "map.arm";
 	Socket_Send(this->relSock, mapName, sizeof(mapName));
@@ -189,10 +185,9 @@ static bool ClientSendMap(ServerClient* this) {
 }
 
 static void KickClient(ServerClient* this, const char* message) {
-	char packet[258];
-	packet[0] = 0x04; // packet ID
-	packet[1] = 0;
-	strncpy(&packet[2], message, 256);
+	uint8_t packet[258];
+	Data_Write16(packet, PROTO_S2C_KICK);
+	strncpy((char*) &packet[2], message, 256);
 	Socket_Send(this->relSock, packet, sizeof(packet));
 }
 
@@ -203,7 +198,7 @@ static void BroadcastClientPosition(ServerClient* this) {
 
 	uint8_t packet[2 + 32];
 
-	Data_Write16(packet, 0xFF00);
+	Data_Write16(packet, PROTO_S2C_UNREL_ENT_POS);
 
 	uint8_t* data = &packet[2];
 
@@ -237,7 +232,7 @@ static bool HandleSharedPacket(ServerClient* this, uint8_t* packet, size_t sz) {
 	uint16_t id = Data_Read16(packet);
 
 	switch (id) {
-		case 0xFF00: { // my current position
+		case PROTO_C2S_UNREL_ENT_POS: {
 			if (sz < 30) {
 				return true;
 			}
@@ -307,7 +302,7 @@ static bool ClientWorker(ServerClient* this) {
 			size_t available = Socket_DataAvailable(this->relSock);
 
 			switch (this->packetID) {
-				case 0x00: { // identification
+				case PROTO_C2S_IDENT: {
 					size_t size = 32 + 2;
 
 					if (available < size) break;
@@ -353,7 +348,7 @@ static bool ClientWorker(ServerClient* this) {
 					this->entityID = Entities_New();
 					break;
 				}
-				case 0x02: { // chat
+				case PROTO_C2S_CHAT: {
 					size_t size = 128;
 
 					if (available < size) break;
@@ -369,12 +364,12 @@ static bool ClientWorker(ServerClient* this) {
 					this->relState = SC_WAITING;
 					break;
 				}
-				case 0x03: { // ping
+				case PROTO_C2S_PING: {
 					this->lastPing = Platform_GetTime();
 					this->relState = SC_WAITING;
 					break;
 				}
-				case 0xFF00: { // my current position
+				case PROTO_C2S_UNREL_ENT_POS: {
 					size_t size = 28;
 
 					if (available < size) break;
@@ -437,7 +432,7 @@ static void HandleUDP(ServerClient* this, uint8_t* packet, size_t sz) {
 	uint16_t id = Data_Read16(packet);
 
 	switch (id) {
-		case 0xFF00: { // my current position
+		case PROTO_C2S_UNREL_ENT_POS: { // my current position
 			HandleSharedPacket(this, packet, sz);
 			break;
 		}

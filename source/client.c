@@ -186,7 +186,7 @@ static void HandleUDPPacket(size_t size, uint8_t packet[size]) {
 	uint16_t packetID = Data_Read16(packet);
 
 	switch (packetID) {
-		case 0xFF00: { // broadcast entity position
+		case PROTO_C2S_UNREL_ENT_POS: {
 			printf("Received position packet with size %u\n", (uint32_t) size);
 			if ((size < 34) || !map.active) break;
 
@@ -254,7 +254,7 @@ void Client_Update(void) {
 
 	switch (client.state) {
 		case C_IDENT: {
-			Socket_Send16(client.relSock, 0);
+			Socket_Send16(client.relSock, PROTO_C2S_IDENT);
 			Socket_Send16(client.relSock, 0);
 
 			Socket_Send(client.relSock, client.name, sizeof(client.name));
@@ -274,7 +274,7 @@ void Client_Update(void) {
 			size_t available = Socket_DataAvailable(client.relSock);
 
 			switch (client.packetID) {
-				case 0x00: { // identification
+				case PROTO_S2C_IDENT: {
 					size_t size = 32 + 4;
 
 					if (available < size) break;
@@ -296,7 +296,7 @@ void Client_Update(void) {
 					client.state = C_WAITING;
 					break;
 				}
-				case 0x01: { // receive file
+				case PROTO_S2C_SEND_FILE: {
 					size_t size = 64 + 4;
 
 					if (available < size) break;
@@ -318,7 +318,7 @@ void Client_Update(void) {
 					Log("Receiving '%s' from server...", client.fileName);
 					break;
 				}
-				case 0x02: { // chat
+				case PROTO_S2C_CHAT: {
 					size_t size = 64;
 
 					if (available < size) break;
@@ -333,11 +333,11 @@ void Client_Update(void) {
 					client.state = C_WAITING;
 					break;
 				}
-				case 0x03: { // ping
+				case PROTO_S2C_PING: {
 					client.state = C_WAITING;
 					break;
 				}
-				case 0x04: { // kicked
+				case PROTO_S2C_KICK: {
 					if (available < 256) break;
 
 					char message[257];
@@ -352,7 +352,7 @@ void Client_Update(void) {
 					client.state = C_STOP;
 					break;
 				}
-				case 0x05: { // new entity
+				case PROTO_S2C_NEW_ENT: {
 					if (available < 4 + 2) break;
 
 					uint32_t entityID = Socket_Receive32(client.relSock);
@@ -399,7 +399,7 @@ void Client_Update(void) {
 					client.state    = C_NEW_ENTITY;
 					break;
 				}
-				case 0x06: { // update entity component
+				case PROTO_S2C_UPDATE_ENT_COMP: {
 					if (available < 4 + 4 + 2) break;
 
 					uint32_t entityID = Socket_Receive32(client.relSock);
@@ -426,7 +426,7 @@ void Client_Update(void) {
 					client.data     = SafeMalloc(dataSize);
 					break;
 				}
-				case 0x08: { // update entity position
+				case PROTO_S2C_UPDATE_ENT_POS: {
 					if (available < 4 + 1 + (4 * 6)) break;
 
 					uint32_t entityID  = Socket_Receive32(client.relSock);
@@ -461,6 +461,28 @@ void Client_Update(void) {
 						ent->sector = &map.sectors[sectorIdx];
 						Map_AddEntity(entityID);
 					}
+					break;
+				}
+				case PROTO_S2C_UPDATE_ENT_VEL: {
+					if (available < (4 * 4) + 1) break;
+
+					uint32_t entityID = Socket_Receive32(client.relSock);
+					uint8_t  flags    = Socket_Receive8(client.relSock);
+					float    x        = Socket_ReceiveFloat(client.relSock);
+					float    y        = Socket_ReceiveFloat(client.relSock);
+					float    z        = Socket_ReceiveFloat(client.relSock);
+
+					if (!EntityIDValid(entityID)) {
+						KickClient("Server sent invalid entity ID");
+						break;
+					}
+
+					Entity* ent = &entities.pool[client.entTable[entityID]];
+
+					if (flags & ENT_FLAG_X) ent->vel.x = x;
+					if (flags & ENT_FLAG_Y) ent->vel.y = y;
+					if (flags & ENT_FLAG_Z) ent->vel.z = z;
+
 					break;
 				}
 				default: {
@@ -556,8 +578,7 @@ void Client_Update(void) {
 	// send position to server
 	if (map.active && client.reportPos && client.sessionID && (client.state == C_WAITING)) {
 		uint8_t packet[30];
-		packet[0] = 0x00;
-		packet[1] = 0xFF;
+		Data_Write16(packet, PROTO_C2S_UNREL_ENT_POS);
 
 		++ client.movement;
 
@@ -583,8 +604,7 @@ void Client_Update(void) {
 
 void Client_SendMessage(const char* message) {
 	uint8_t data[130];
-	data[0] = 0x02;
-	data[1] = 0;
+	Data_Write16(data, PROTO_C2S_CHAT);
 
 	strncpy((char*) &data[2], message, 128);
 	Socket_Send(client.relSock, data, sizeof(data));
