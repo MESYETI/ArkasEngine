@@ -75,8 +75,10 @@ static void StartClient(void) {
 	Chat_Free();
 	Chat_Init();
 
-	client.sessionID = 0;
-	client.reportPos = false;
+	client.sessionID   = 0;
+	client.reportPos   = false;
+	client.entTable    = NULL;
+	client.entTableLen = 0;
 
 	if (!server.running) {
 		Entities_InitPool();
@@ -385,6 +387,10 @@ void Client_Update(void) {
 						// );
 
 						uint32_t newHigh = RoundUpBit(entityID);
+
+						if (newHigh == 0) {
+							newHigh = 8;
+						}
 
 						client.entTable = SafeRealloc(
 							client.entTable, newHigh * sizeof(int32_t)
