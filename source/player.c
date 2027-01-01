@@ -10,7 +10,6 @@ Player player = {
 
 void Player_Init(void) {
 	player.entityIdx = Entities_New();
-	printf("%d\n", (int) player.entityIdx);
 
 	if (player.createPlayerEntity) {
 		player.createPlayerEntity(

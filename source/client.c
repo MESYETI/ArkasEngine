@@ -4,8 +4,10 @@
 #include "chat.h"
 #include "data.h"
 #include "util.h"
+#include "scene.h"
 #include "event.h"
 #include "client.h"
+#include "engine.h"
 #include "entity.h"
 #include "server.h"
 #include "player.h"
@@ -31,6 +33,16 @@ Client client = {
 	.downloading = false
 };
 
+static void StartBasicGameScene(Event* e) {
+	(void) e;
+
+	SceneManager_AddScene((Scene) {
+		SCENE_TYPE_GAME, NULL, "Game", NULL, NULL, NULL, NULL, NULL, NULL
+	});
+
+	engine.console = false;
+}
+
 void Client_Init(void) {
 	strcpy(client.name, "Player");
 
@@ -48,6 +60,10 @@ void Client_Init(void) {
 	for (size_t i = 0; i < 64; ++ i) {
 		client.entTable[i] = -1;
 	}
+
+	#ifndef AE_NO_BASIC_GAME_SCENE
+		Event_AddHandler(AE_EVENT_CLIENT_MAP_LOADED, &StartBasicGameScene);
+	#endif
 }
 
 static void StartClient(void) {

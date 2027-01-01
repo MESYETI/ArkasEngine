@@ -122,6 +122,11 @@ If the entity ID is -1, then that means it refers to the client's player identit
 
 If the entity ID is -1, then that means it refers to the client's player identity
 
+#### 0x09 - Delete entity (`PROTO_S2C_DELETE_ENT`)
+| Size | Description                                             |
+| ---- | ------------------------------------------------------- |
+| 4    | Entity ID                                               |
+
 #### 0xFF - Game packet - currently unsupported (`PROTO_S2C_GAME_PACKET`)
 | Size | Description                                   |
 | ---- | --------------------------------------------- |

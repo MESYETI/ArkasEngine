@@ -86,8 +86,7 @@ static void Command_Map(size_t argc, char** argv) {
 		}
 
 		SceneManager_AddScene((Scene) {
-			SCENE_TYPE_GAME, NULL, "Map Viewer", NULL, NULL, NULL, NULL,
-			NULL, NULL
+			SCENE_TYPE_GAME, NULL, "Map Viewer", NULL, NULL, NULL, NULL, NULL, NULL
 		});
 
 		size_t size;

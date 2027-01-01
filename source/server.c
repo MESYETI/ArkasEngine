@@ -191,10 +191,45 @@ static void KickClient(ServerClient* this, const char* message) {
 	Socket_Send(this->relSock, packet, sizeof(packet));
 }
 
+static void OnPlayerJoin(ServerClient* this) {
+	Entity* ent  = Entities_Get(this->entityID);
+	size_t  size = Entities_CalcWriteSize(ent) + AE_ENTITY_HEADER_SIZE;
+
+	uint8_t* entData = SafeMalloc(size);
+
+	if (!Entities_Serialise(ent, entData, size)) {
+		Error("Failed to serialise entity");
+	}
+
+	uint8_t packet[8];
+
+	Data_Write16(packet, PROTO_S2C_NEW_ENT);
+	Data_Write32(packet, this->entityID);
+	Data_Write16(packet, (uint16_t) size);
+
+	for (ServerClient* client = server.clients; client; client = client->next) {
+		if ((client->relSock->value.type == SOCKET_TYPE_LOCAL) && (client != this)) continue;
+
+		Socket_Send(client->relSock, packet,  sizeof(packet));
+		Socket_Send(client->relSock, entData, size);
+	}
+}
+
+static void OnPlayerLeave(ServerClient* this) {
+	uint8_t packet[8];
+
+	Data_Write16(packet, PROTO_S2C_DELETE_ENT);
+	Data_Write32(packet, this->entityID);
+
+	for (ServerClient* client = server.clients; client; client = client->next) {
+		if ((client->relSock->value.type == SOCKET_TYPE_LOCAL) && (client != this)) continue;
+
+		Socket_Send(client->relSock, packet, sizeof(packet));
+	}
+}
+
 static void BroadcastClientPosition(ServerClient* this) {
 	static uint32_t counter = 0;
-
-	ServerClient* client = server.clients;
 
 	uint8_t packet[2 + 32];
 
@@ -212,18 +247,13 @@ static void BroadcastClientPosition(ServerClient* this) {
 	Data_WriteFloat(&data[24], this->yaw);
 	Data_WriteFloat(&data[28], this->pitch);
 
-	while (client) {
+	for (ServerClient* client = server.clients; client; client = client->next) {
 		if ((client == this) || (client->udpPort == 0)) {
-			goto next;
+			continue;
 		}
 
 		Socket_SendUDP(server.udpSock, packet, sizeof(packet), &client->udpAddr);
-
-		next:
-		client = client->next;
 	}
-
-	++ counter;
 }
 
 static bool HandleSharedPacket(ServerClient* this, uint8_t* packet, size_t sz) {
@@ -334,7 +364,7 @@ static bool ClientWorker(ServerClient* this) {
 
 					// start sending map
 					if (server.mapPath == NULL) {
-						Log("server: warning: No map to send");
+						Error("server: No map loaded");
 						this->relState = SC_WAITING;
 					}
 					else {
@@ -346,6 +376,18 @@ static bool ClientWorker(ServerClient* this) {
 
 					// allocate entity for client
 					this->entityID = Entities_New();
+
+					#ifdef AE_NO_BASIC_PLAYER_ENT
+						server.createPlayerEntity(this);
+					#else
+						PlayerEntity_New(
+							this->entityID, map.sectors, (FVec3) {0.0f, 0.0f, 0.0f},
+							(Direction) {0.0f, 0.0f, 0.0f},
+							Resources_GetRes("base:models/pq/generic_person.zkm", 0), username
+						);
+					#endif
+
+					OnPlayerJoin(this);
 					break;
 				}
 				case PROTO_C2S_CHAT: {
@@ -572,6 +614,8 @@ void Server_Update(void) {
 			Socket_StringAddr(client->relSock, ip, sizeof(ip));
 
 			Log("Client %s disconnected", ip);
+
+			OnPlayerLeave(client);
 
 			ServerClient* removed = client;
 
