@@ -158,7 +158,7 @@ void Server_Free(void) {
 enum {
 	SC_WAITING = 0, // waiting for a new packet
 	SC_PACKET,      // waiting for the current packet to be finished
-	SC_MAP
+	SC_MAP          // sending map
 };
 
 static bool ClientSendMap(ServerClient* this) {
@@ -203,15 +203,36 @@ static void OnPlayerJoin(ServerClient* this) {
 
 	uint8_t packet[8];
 
-	Data_Write16(packet, PROTO_S2C_NEW_ENT);
-	Data_Write32(packet, this->entityID);
-	Data_Write16(packet, (uint16_t) size);
+	Data_Write16(packet,     PROTO_S2C_NEW_ENT);
+	Data_Write32(&packet[2], this->entityID);
+	Data_Write16(&packet[6], (uint16_t) size);
 
 	for (ServerClient* client = server.clients; client; client = client->next) {
 		if ((client->relSock->value.type == SOCKET_TYPE_LOCAL) && (client != this)) continue;
+		if (client->relState == SC_MAP) continue;
 
 		Socket_Send(client->relSock, packet,  sizeof(packet));
 		Socket_Send(client->relSock, entData, size);
+	}
+
+	free(entData);
+
+	for (ServerClient* client = server.clients; client; client = client->next) {
+		if (client != this) continue;
+
+		ent     = Entities_Get(client->entityID);
+		size    = Entities_CalcWriteSize(ent) + AE_ENTITY_HEADER_SIZE;
+		entData = SafeMalloc(size);
+
+		if (!Entities_Serialise(ent, entData, size)) {
+			Error("Failed to serialise entity");
+		}
+
+		Data_Write32(&packet[2], client->entityID);
+		Data_Write16(&packet[6], (uint16_t) size);
+
+		Socket_Send(this->relSock, packet,  sizeof(packet));
+		Socket_Send(this->relSock, entData, size);
 	}
 }
 
@@ -386,8 +407,6 @@ static bool ClientWorker(ServerClient* this) {
 							Resources_GetRes("base:models/pq/generic_person.zkm", 0), username
 						);
 					#endif
-
-					OnPlayerJoin(this);
 					break;
 				}
 				case PROTO_C2S_CHAT: {
@@ -439,8 +458,6 @@ static bool ClientWorker(ServerClient* this) {
 
 			size = Stream_Read(&this->mapStream, 1024, &chunk);
 
-			Log("server: Sent %d bytes to client", (int) size);
-
 			Socket_Send(this->relSock, chunk, size);
 
 			if (size != 1024) {
@@ -448,8 +465,7 @@ static bool ClientWorker(ServerClient* this) {
 				Stream_Close(&this->mapStream);
 				this->relState = SC_WAITING;
 
-				// now finish creating player entity
-				
+				OnPlayerJoin(this);
 			}
 			break;
 		}

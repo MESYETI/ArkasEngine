@@ -245,6 +245,10 @@ bool Map_LoadFile(Stream* file, const char* path, bool loadResources) {
 	map.wallsLen   = Stream_Read32(file);
 	map.sectorsLen = Stream_Read32(file);
 
+	Log("points:  %d (limit = 16384)", map.pointsLen);
+	Log("walls:   %d (limit = 16384)", map.wallsLen);
+	Log("sectors: %d (limit = 2048)", map.sectorsLen);
+
 	if (
 		(map.pointsLen > 16384) || (map.wallsLen > 16384) || (map.sectorsLen > 2048)
 	) {
