@@ -42,6 +42,11 @@ static void Command_Test(size_t argc, char** argv) {
 		NULL, NULL
 	});
 	Map_LoadTest();
+
+	Entities_InitPool();
+	Player_Init();
+	player.ready = true;
+
 	engine.console = false;
 }
 

@@ -73,6 +73,7 @@ static size_t CompModelRead(Entity* ent, uint8_t* data, size_t remaining) {
 
 	if (!model->model) {
 		Log("Failed to load model component");
+		Log("Path: %s", path);
 		return (size_t) -1;
 	}
 
@@ -405,7 +406,7 @@ bool Entities_Serialise(Entity* ent, uint8_t* dest, size_t size) {
 		return false;
 	}
 
-	Data_Write32(dest,         ent->id);
+	Data_Write32(dest,         ent->type);
 	Data_WriteFloat(&dest[4],  ent->pos.x);
 	Data_WriteFloat(&dest[8],  ent->pos.y);
 	Data_WriteFloat(&dest[12], ent->pos.z);
@@ -520,7 +521,9 @@ void Entity_Render(Entity* ent, FVec2 portalOff) {
 		ent->prevSect      = SECTOR_NO_ENTITIES;
 		ent->getComponent  = &PlayerGetComponent;
 
+		data->name.render = true;
 		strncpy(data->name.name, name, sizeof(data->name.name) - 1);
+
 		data->model.model        = model;
 		data->model.modelScale   = 1.0f;
 		data->model.modelVisible = true;
